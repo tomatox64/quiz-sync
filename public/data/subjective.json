@@ -1,0 +1,18 @@
+[
+  {
+    "id": "S001",
+    "type": "short",
+    "question": "简述如何将本刷题台替换为自己的课程题库？",
+    "answer": "只需按 README.md 中的 JSON 结构替换 public/data/ 目录下的 questions.json、papers.json、subjective.json 与 notes.json，然后执行 npm run build 重新构建发布即可。前端零硬编码题目。",
+    "sources": ["使用说明"],
+    "chapter": "示例章节 · 快速上手"
+  },
+  {
+    "id": "S002",
+    "type": "essay",
+    "question": "为什么说“离线优先 + 增量合并”比“每做一题直接覆盖云端 JSON”更适合刷题场景？",
+    "answer": "① 体验与稳定性：本地 localStorage 毫秒级读写，断网或弱网也能流畅刷题；\n② 防止互相覆盖：按每道题的 updatedAt 合并，手机和电脑同时刷不同章节不会相互冲掉进度；\n③ 省流与防碎提交：累计 N 题或静置一定时间再批量同步一次，大大减少 API 调用和 Git 仓库提交碎片。",
+    "sources": ["工程最佳实践"],
+    "chapter": "示例章节 · 前端工程与同步"
+  }
+]

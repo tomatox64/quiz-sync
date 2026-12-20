@@ -1,0 +1,58 @@
+{
+  "examTips": {
+    "title": "考前速记模板（可替换为你的课程资料）",
+    "sections": [
+      {
+        "id": "usage",
+        "heading": "一、如何自定义这份速记页",
+        "points": [
+          "编辑 public/data/notes.json 即可自由增删分组速记、对照表、时间线、应试技巧和分章大纲。",
+          "所有数据都在构建后作为静态 JSON 加载，零外部依赖。"
+        ]
+      },
+      {
+        "id": "tips",
+        "heading": "二、机考通用小技巧（示例）",
+        "points": [
+          "遇到纠结超过 40 秒的单选题，先点「标记跳过」，全部做完再回头检查。",
+          "刷题阶段建议常开「选项乱序」和「严格多选」，避免背成选项位置记忆。"
+        ]
+      }
+    ],
+    "threeGroups": [
+      { "label": "离线优先", "value": "localStorage 实时写入 · 断网可用 · 备份兜底" },
+      { "label": "低频同步", "value": "默认每 10 题或静置 60 秒批量同步一次" },
+      { "label": "安全原则", "value": "令牌仅存本地浏览器，绝不提交到代码仓库" }
+    ],
+    "sixAnchors": [
+      { "key": "客观题文件", "value": "public/data/questions.json" },
+      { "key": "套卷文件", "value": "public/data/papers.json" },
+      { "key": "主观题卡片", "value": "public/data/subjective.json" },
+      { "key": "速记与大纲", "value": "public/data/notes.json" }
+    ],
+    "timeline": [
+      { "year": "Step 1", "event": "准备 JSON 题库", "note": "替换 public/data/ 下的 4 个示例 JSON 文件" },
+      { "year": "Step 2", "event": "托管静态网页", "note": "推送至 GitHub Pages 或上传 dist/ 至 Cloudflare Pages" },
+      { "year": "Step 3", "event": "绑定私有同步仓", "note": "在 Gitee 或 GitLab 建私有空仓，填入令牌即多端同步" }
+    ]
+  },
+  "coreChapters": [
+    {
+      "title": "第 1 章 题库 JSON 字段说明（示例）",
+      "items": [
+        "1. questions.json：每题含 id、type（single/multi/judge）、chapter、stem、options、answer、sources、freq、examFreq、analysis。",
+        "2. analysis 字段建议直接引用选项文字，避免写死 A/B/C/D 字母，以完美兼容「选项乱序」。",
+        "3. 可选字段 needsReview 与 reviewNote 用于在界面上高亮显示原卷疑错或勘误提示。"
+      ]
+    }
+  ],
+  "bank80KeyPoints": [
+    {
+      "chapter": "示例章节 · 数据备份",
+      "points": [
+        "支持一键导出/导入本地 progress.json 备份文件。",
+        "支持复制配置串快速绑定第二台设备（默认不包含令牌）。"
+      ]
+    }
+  ]
+}

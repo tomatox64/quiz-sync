@@ -1,0 +1,96 @@
+[
+  {
+    "id": "Q0001",
+    "type": "single",
+    "chapter": "示例章节 · 网络与 Web 基础",
+    "stem": "在浏览器中，以下哪种机制会导致前端直接调用第三方 API 时被拦截？",
+    "options": [
+      { "key": "A", "text": "同源策略与 CORS 跨域限制" },
+      { "key": "B", "text": "DNS 递归查询" },
+      { "key": "C", "text": "HTTP 强缓存" },
+      { "key": "D", "text": "TCP 三次握手" }
+    ],
+    "answer": "A",
+    "sources": ["示例试卷一", "高频演示"],
+    "freq": 3,
+    "examFreq": 2,
+    "analysis": "浏览器的同源策略要求协议、域名、端口一致；跨源请求需服务端返回匹配的 Access-Control-Allow-Origin 等响应头才会被放行。DNS 查询、HTTP 缓存和 TCP 握手均不属于跨域拦截机制。"
+  },
+  {
+    "id": "Q0002",
+    "type": "single",
+    "chapter": "示例章节 · 数据结构与算法",
+    "stem": "在有序数组中进行二分查找，最坏情况下的时间复杂度是（  ）。",
+    "options": [
+      { "key": "A", "text": "O(n)" },
+      { "key": "B", "text": "O(log n)" },
+      { "key": "C", "text": "O(n log n)" },
+      { "key": "D", "text": "O(1)" }
+    ],
+    "answer": "B",
+    "sources": ["示例试卷一"],
+    "freq": 2,
+    "examFreq": 1,
+    "analysis": "二分查找每次将搜索区间缩小一半，最多比较约 log2(n) 次即可定位目标或判定不存在，因此最坏时间复杂度为 O(log n)。O(1) 仅出现在首轮恰好命中中间元素时，O(n) 为顺序查找。"
+  },
+  {
+    "id": "Q0003",
+    "type": "multi",
+    "chapter": "示例章节 · 前端工程与同步",
+    "stem": "离线优先（Local-First）网页应用做多端进度同步时，推荐的做法包括（  ）。",
+    "options": [
+      { "key": "A", "text": "本地 localStorage 实时写入，断网也可用" },
+      { "key": "B", "text": "按条目时间戳做增量合并而非整文件暴力覆盖" },
+      { "key": "C", "text": "把私人 Access Token 硬编码写进公开前端代码" },
+      { "key": "D", "text": "采用批量/防抖低频推送并保留 JSON 导入导出兜底" }
+    ],
+    "answer": ["A", "B", "D"],
+    "sources": ["示例试卷一", "工程最佳实践"],
+    "freq": 2,
+    "examFreq": 1,
+    "analysis": "离线优先应本地即时落盘、按每道题时间戳合并以防多端互相覆盖，并通过低频批量推送减少碎提交和流量；把私人 Token 硬编码进前端代码会造成严重泄漏风险，绝不可取。"
+  },
+  {
+    "id": "Q0004",
+    "type": "multi",
+    "chapter": "示例章节 · 网络与 Web 基础",
+    "stem": "关于 REST API 使用 Base64 编码上传包含中文的 JSON 文件，下列说法正确的有（  ）。",
+    "options": [
+      { "key": "A", "text": "应先使用 UTF-8 编码为字节流再转 Base64" },
+      { "key": "B", "text": "直接使用浏览器原生 btoa('中文') 不会报错" },
+      { "key": "C", "text": "更新已有文件时通常需携带最新 sha 或 commit id 做并发校验" },
+      { "key": "D", "text": "解码时同样应按 UTF-8 还原，避免中文乱码" }
+    ],
+    "answer": ["A", "C", "D"],
+    "sources": ["示例试卷一"],
+    "freq": 1,
+    "examFreq": 0,
+    "analysis": "浏览器原生 btoa 仅接受 Latin-1 字符，直接传入中文会抛出异常；正确做法是先 TextEncoder 转 UTF-8 字节再编码，解码时用 TextDecoder 还原。更新文件携带 sha/last_commit_id 可避免静默覆盖他人修改。"
+  },
+  {
+    "id": "Q0005",
+    "type": "judge",
+    "chapter": "示例章节 · 前端工程与同步",
+    "stem": "刷题时开启“选项乱序”后，如果解析里只写“选 B”而未引用选项文字，可能会导致核对时看岔。",
+    "options": [],
+    "answer": "true",
+    "sources": ["示例试卷一"],
+    "freq": 2,
+    "examFreq": 1,
+    "analysis": "该判断正确。选项乱序会动态重新分配显示字母，因此高质量解析应直接引用选项的文字概念而非写死字母编号，这样无论怎么打乱选项都不会造成阅读混淆。"
+  },
+  {
+    "id": "Q0006",
+    "type": "judge",
+    "chapter": "示例章节 · 数据结构与算法",
+    "stem": "使用哈希表存储键值时，只要哈希函数设计足够好，就一定永远不会出现哈希冲突。",
+    "options": [],
+    "answer": "false",
+    "sources": ["示例试卷一"],
+    "freq": 1,
+    "examFreq": 0,
+    "analysis": "该判断错误。根据鸽巢原理，键空间往往远大于有限的桶数量，无论哈希函数如何设计都无法在理论层面完全消除冲突，只能降低冲突概率并配合链地址法或开放定址法处理。",
+    "needsReview": true,
+    "reviewNote": "示例提示：这里演示「待核对 / 勘误提示」横幅效果，实际导入题库时可用于标记原卷疑错答案。"
+  }
+]
