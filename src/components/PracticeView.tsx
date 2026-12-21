@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type {
   Paper,
+  PracticeCursor,
   Question,
   QuestionProgress,
   QuestionType,
@@ -37,8 +38,11 @@ interface PracticeViewProps {
   sessionLabel: string;
   initialQuestionIds: string[] | null;
   initialIndex?: number;
+  initialQuestionId?: string;
+  launchId?: number;
   initialMemorize?: boolean;
   progressMap: Record<string, QuestionProgress>;
+  practiceCursors?: Record<string, PracticeCursor>;
   prefs: UserPreferences;
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   onRecordAnswer: (
@@ -51,7 +55,7 @@ interface PracticeViewProps {
   ) => void;
   onToggleStar: (qid: string) => void;
   onToggleFlag: (qid: string) => void;
-  onUpdateLastPractice: (label: string, questionIds: string[], index: number) => void;
+  onUpdateLastPractice: (label: string, questionIds: string[], index: number, questionId: string) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -61,8 +65,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   sessionLabel,
   initialQuestionIds,
   initialIndex = 0,
+  initialQuestionId,
+  launchId = 0,
   initialMemorize = false,
   progressMap,
+  practiceCursors,
   prefs,
   onUpdatePrefs,
   onRecordAnswer,
@@ -86,17 +93,26 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [pendingSelection, setPendingSelection] = useState<string[]>([]);
   const [revealedMap, setRevealedMap] = useState<Record<string, { userAnswer: string | string[]; isCorrect: boolean; isPartial: boolean }>>({});
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [resumeHint, setResumeHint] = useState<string | null>(null);
   const answerBoxRef = useRef<HTMLDivElement>(null);
+  const pendingResumeRef = useRef<{ qid?: string; index?: number; label?: string } | null>({
+    qid: initialQuestionId,
+    index: initialIndex,
+    label: sessionLabel,
+  });
 
-  // Sync when caller switches session (e.g. clicking chapter card on Home)
+  // Sync when caller explicitly launches/switches a session
   useEffect(() => {
-    if (initialQuestionIds && initialQuestionIds.length > 0) {
-      setUsingCustomSession(true);
-      setCurrentIdx(Math.min(initialIndex, initialQuestionIds.length - 1));
-      setPendingSelection([]);
-      setRevealedMap({});
-    }
-  }, [initialQuestionIds, initialIndex, sessionLabel]);
+    const hasCustom = !!initialQuestionIds?.length;
+    setUsingCustomSession(hasCustom);
+    pendingResumeRef.current = {
+      qid: initialQuestionId,
+      index: initialIndex,
+      label: sessionLabel,
+    };
+    setPendingSelection([]);
+    setRevealedMap({});
+  }, [launchId]);
 
   const sources = useMemo(() => {
     const s = new Set<string>();
@@ -148,11 +164,65 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const safeIdx = activeIds.length > 0 ? Math.min(currentIdx, activeIds.length - 1) : 0;
   const activeLabel = usingCustomSession
     ? sessionLabel
-    : chapterFilter !== 'ALL'
-      ? chapterFilter
-      : sourceFilter !== 'ALL'
-        ? sourceFilter
-        : '题库自由刷';
+    : (() => {
+        const parts: string[] = [];
+        if (sourceFilter !== 'ALL') parts.push(sourceFilter);
+        if (chapterFilter !== 'ALL') parts.push(chapterFilter);
+        if (typeFilter !== 'ALL') parts.push(TYPE_LABEL[typeFilter]);
+        if (statusFilter === 'highfreq') parts.push('高频真题冲刺');
+        else if (statusFilter === 'unanswered') parts.push('未做题');
+        else if (statusFilter === 'wrong') parts.push('错题本');
+        else if (statusFilter === 'starred') parts.push('已收藏');
+        else if (statusFilter === 'review') parts.push('待核对');
+        return parts.length ? parts.join(' · ') : '题库自由刷';
+      })();
+
+  // Apply resume cursor (or jump to first unanswered question) once per launch or filter switch
+  const lastFilterKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (activeIds.length === 0) return;
+    const filterKey = `${launchId}|${usingCustomSession ? 'C' : 'F'}|${activeLabel}`;
+    const pending = pendingResumeRef.current;
+    if (!pending && lastFilterKeyRef.current === filterKey) return;
+    lastFilterKeyRef.current = filterKey;
+    pendingResumeRef.current = null;
+
+    const targetQid = pending?.qid ?? practiceCursors?.[activeLabel]?.questionId;
+    const targetIdx = pending?.index ?? practiceCursors?.[activeLabel]?.index ?? 0;
+
+    let resolved = -1;
+    if (targetQid) {
+      resolved = activeIds.indexOf(targetQid);
+    }
+    if (resolved < 0 && targetIdx > 0 && targetIdx < activeIds.length) {
+      resolved = targetIdx;
+    }
+    if (resolved < 0 && activeIds.length > 1) {
+      // Fallback: jump straight to the first unanswered question so user never scrolls from #1
+      const firstUnanswered = activeIds.findIndex((id) => !(progressMap[id]?.attempts > 0));
+      if (firstUnanswered > 0) {
+        resolved = firstUnanswered;
+      }
+    }
+    const finalIdx = resolved >= 0 ? resolved : 0;
+    setCurrentIdx(finalIdx);
+    setPendingSelection([]);
+    if (finalIdx > 0) {
+      setResumeHint(`已自动定位到第 ${finalIdx + 1} / ${activeIds.length} 题`);
+    } else {
+      setResumeHint(null);
+    }
+  }, [activeIds, activeLabel, launchId, usingCustomSession]);
+
+  const jumpToFirstUnanswered = () => {
+    const first = activeIds.findIndex((id) => !(progressMap[id]?.attempts > 0));
+    if (first >= 0) {
+      goToIndex(first);
+      setResumeHint(`已跳到首道未做题：第 ${first + 1} 题`);
+    } else {
+      setResumeHint('当前列表已全部刷完');
+    }
+  };
 
   const curQ = activeIds[safeIdx] ? qById.get(activeIds[safeIdx]) : undefined;
   const displayed = useMemo(
@@ -206,7 +276,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     if (nextIdx < 0 || nextIdx >= activeIds.length) return;
     setCurrentIdx(nextIdx);
     setPendingSelection([]);
-    onUpdateLastPractice(activeLabel, activeIds, nextIdx);
+    setResumeHint(null);
+    const nextQid = activeIds[nextIdx];
+    if (nextQid) {
+      onUpdateLastPractice(activeLabel, activeIds, nextIdx, nextQid);
+    }
   };
 
   const handleOptionClick = (optKey: string) => {
@@ -265,7 +339,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
   const renderSheet = () => (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6, flexWrap: 'wrap' }}>
         <strong style={{ fontSize: 14 }}>答题卡（{activeIds.length}）</strong>
         <button
           className="btn btn-sm btn-ghost"
@@ -273,12 +347,37 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             setRevealedMap({});
             setPendingSelection([]);
             setSessionSeed(Date.now());
+            setResumeHint(null);
             setCurrentIdx(0);
           }}
         >
           <RotateCcw size={13} /> 重置本轮
         </button>
       </div>
+      {activeIds.length > 1 && (
+        <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+          <button
+            className="btn btn-sm"
+            style={{ flex: 1, fontSize: 12 }}
+            onClick={() => {
+              jumpToFirstUnanswered();
+              setDrawerOpen(false);
+            }}
+          >
+            首道未做
+          </button>
+          <button
+            className="btn btn-sm"
+            style={{ flex: 1, fontSize: 12 }}
+            onClick={() => {
+              goToIndex(0);
+              setDrawerOpen(false);
+            }}
+          >
+            回第 1 题
+          </button>
+        </div>
+      )}
       <div className="sheet-grid">
         {activeIds.map((id, i) => {
           const rv = revealedMap[id];
@@ -438,6 +537,42 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       ) : (
         <div className="quiz-layout">
           <div className="card question-card">
+            {resumeHint && activeIds.length > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  marginBottom: 12,
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  background: 'var(--info-soft)',
+                  color: 'var(--info)',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                }}
+              >
+                <span>{resumeHint}</span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    className="btn btn-sm"
+                    style={{ padding: '3px 9px', fontSize: 12 }}
+                    onClick={jumpToFirstUnanswered}
+                  >
+                    首道未做
+                  </button>
+                  <button
+                    className="btn btn-sm"
+                    style={{ padding: '3px 9px', fontSize: 12 }}
+                    onClick={() => goToIndex(0)}
+                  >
+                    回第 1 题
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="q-meta">
               <span className="tag tag-accent">{TYPE_LABEL[curQ.type]}</span>
               <span className="tag">{curQ.chapter}</span>

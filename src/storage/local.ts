@@ -65,6 +65,10 @@ export function loadLocalProgress(): SyncProgressPayload {
         ...(parsed.prefs ?? {}),
       },
       lastPractice: parsed.lastPractice,
+      practiceCursors:
+        parsed.practiceCursors && typeof parsed.practiceCursors === 'object'
+          ? parsed.practiceCursors
+          : {},
     };
   } catch {
     return createEmptyProgress();

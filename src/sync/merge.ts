@@ -82,6 +82,14 @@ export function mergeProgress(
   const rLastT = remote.lastPractice?.updatedAt ?? 0;
   const mergedLast = rLastT > lLastT ? remote.lastPractice : local.lastPractice;
 
+  const mergedCursors = { ...(local.practiceCursors ?? {}) };
+  for (const [label, rc] of Object.entries(remote.practiceCursors ?? {})) {
+    const lc = mergedCursors[label];
+    if (!lc || (rc?.updatedAt ?? 0) >= (lc.updatedAt ?? 0)) {
+      mergedCursors[label] = rc;
+    }
+  }
+
   return {
     schemaVersion: 1,
     updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0),
@@ -92,5 +100,6 @@ export function mergeProgress(
     dailyLog: mergedDaily,
     prefs: mergedPrefs,
     lastPractice: mergedLast,
+    practiceCursors: mergedCursors,
   };
 }

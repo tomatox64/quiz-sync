@@ -102,6 +102,12 @@ export interface UserPreferences {
   updatedAt: number;
 }
 
+export interface PracticeCursor {
+  questionId: string;
+  index: number;
+  updatedAt: number;
+}
+
 export interface SyncProgressPayload {
   schemaVersion: 1;
   updatedAt: number;
@@ -113,10 +119,13 @@ export interface SyncProgressPayload {
   prefs: UserPreferences;
   lastPractice?: {
     questionIds?: string[];
+    questionId?: string;
     index?: number;
     label?: string;
     updatedAt: number;
   };
+  /** Per-session/filter resume positions keyed by label (e.g. "题库自由刷", "高频真题冲刺", chapter name) */
+  practiceCursors?: Record<string, PracticeCursor>;
 }
 
 export type SyncProvider = 'gitee' | 'gitlab';

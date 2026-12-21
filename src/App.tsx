@@ -81,13 +81,29 @@ export default function App() {
   const pendingChangesRef = useRef(0);
   const lastSyncAtRef = useRef(0);
 
-  // Practice session launch state
+  // Practice session launch state (seeded from saved lastPractice so refresh/reopen resumes immediately!)
   const [practiceSession, setPracticeSession] = useState<{
     label: string;
     questionIds: string[] | null;
     startIndex: number;
+    startQuestionId?: string;
     memorize: boolean;
-  }>({ label: '题库自由刷', questionIds: null, startIndex: 0, memorize: false });
+    launchId: number;
+  }>(() => {
+    const lp = loadLocalProgress().lastPractice;
+    const isSingle = lp?.questionIds && lp.questionIds.length <= 1;
+    if (lp && !isSingle && (lp.questionId || (lp.index ?? 0) > 0 || lp.questionIds?.length)) {
+      return {
+        label: lp.label || '题库自由刷',
+        questionIds: lp.label === '题库自由刷' ? null : (lp.questionIds ?? null),
+        startIndex: lp.index ?? 0,
+        startQuestionId: lp.questionId,
+        memorize: false,
+        launchId: 0,
+      };
+    }
+    return { label: '题库自由刷', questionIds: null, startIndex: 0, memorize: false, launchId: 0 };
+  });
 
   const [pendingPaper, setPendingPaper] = useState<Paper | null>(null);
 
@@ -296,10 +312,15 @@ export default function App() {
             [today]: (prev.dailyLog[today] ?? 0) + 1,
           },
           lastPractice: {
-            questionIds: sessionIds.slice(0, 1500),
+            questionIds: sessionIds.length > 1 ? sessionIds.slice(0, 1500) : undefined,
+            questionId: qid,
             index: curIndex,
             label,
             updatedAt: now,
+          },
+          practiceCursors: {
+            ...(prev.practiceCursors ?? {}),
+            [label]: { questionId: qid, index: curIndex, updatedAt: now },
           },
         };
       });
@@ -420,16 +441,73 @@ export default function App() {
     [commitProgress]
   );
 
-  const startPractice = (opts: { label: string; questionIds: string[]; startIndex?: number; memorize?: boolean }) => {
-    setPracticeSession({
+  const startPractice = (opts: {
+    label: string;
+    questionIds: string[];
+    startIndex?: number;
+    startQuestionId?: string;
+    memorize?: boolean;
+  }) => {
+    const cursor = progressRef.current.practiceCursors?.[opts.label];
+    const hasExplicitPos = opts.startIndex !== undefined || opts.startQuestionId !== undefined;
+    let resolvedIndex = opts.startIndex ?? 0;
+    let resolvedQid = opts.startQuestionId;
+
+    if (!hasExplicitPos && opts.questionIds.length > 1) {
+      if (cursor) {
+        resolvedQid = cursor.questionId;
+        resolvedIndex = cursor.index;
+      } else {
+        const firstUnanswered = opts.questionIds.findIndex(
+          (id) => !(progressRef.current.questions[id]?.attempts > 0)
+        );
+        if (firstUnanswered > 0) {
+          resolvedIndex = firstUnanswered;
+          resolvedQid = opts.questionIds[firstUnanswered];
+        }
+      }
+    }
+
+    setPracticeSession((prev) => ({
       label: opts.label,
       questionIds: opts.questionIds,
-      startIndex: opts.startIndex ?? 0,
+      startIndex: resolvedIndex,
+      startQuestionId: resolvedQid,
       memorize: opts.memorize ?? false,
-    });
+      launchId: prev.launchId + 1,
+    }));
     setView('practice');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const openLatestPractice = useCallback(() => {
+    const lp = progressRef.current.lastPractice;
+    const isSingle = lp?.questionIds && lp.questionIds.length <= 1;
+    if (lp && !isSingle && (lp.questionId || (lp.index ?? 0) > 0 || lp.questionIds?.length)) {
+      const label = lp.label || '题库自由刷';
+      const cursor = progressRef.current.practiceCursors?.[label];
+      setPracticeSession((prev) => ({
+        label,
+        questionIds: label === '题库自由刷' ? null : (lp.questionIds ?? null),
+        startIndex: cursor?.index ?? lp.index ?? 0,
+        startQuestionId: cursor?.questionId ?? lp.questionId,
+        memorize: false,
+        launchId: prev.launchId + 1,
+      }));
+    } else {
+      const cursor = progressRef.current.practiceCursors?.['题库自由刷'];
+      setPracticeSession((prev) => ({
+        label: '题库自由刷',
+        questionIds: null,
+        startIndex: cursor?.index ?? 0,
+        startQuestionId: cursor?.questionId,
+        memorize: false,
+        launchId: prev.launchId + 1,
+      }));
+    }
+    setView('practice');
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const wrongCount = Object.values(progress.questions).filter((p) => p.inWrongBook).length;
 
@@ -523,8 +601,12 @@ export default function App() {
               key={it.id}
               className={`nav-item ${view === it.id ? 'active' : ''}`}
               onClick={() => {
-                setView(it.id);
-                window.scrollTo({ top: 0 });
+                if (it.id === 'practice') {
+                  openLatestPractice();
+                } else {
+                  setView(it.id);
+                  window.scrollTo({ top: 0 });
+                }
               }}
             >
               {it.icon}
@@ -571,7 +653,10 @@ export default function App() {
               subjective={subjective}
               progress={progress}
               onStartPractice={startPractice}
-              onNavigate={(v) => setView(v)}
+              onNavigate={(v) => {
+                if (v === 'practice') openLatestPractice();
+                else setView(v);
+              }}
               onOpenPaper={(p) => {
                 setPendingPaper(p);
                 setView('exam');
@@ -586,20 +671,39 @@ export default function App() {
               sessionLabel={practiceSession.label}
               initialQuestionIds={practiceSession.questionIds}
               initialIndex={practiceSession.startIndex}
+              initialQuestionId={practiceSession.startQuestionId}
+              launchId={practiceSession.launchId}
               initialMemorize={practiceSession.memorize}
               progressMap={progress.questions}
+              practiceCursors={progress.practiceCursors}
               prefs={progress.prefs}
               onUpdatePrefs={handleUpdatePrefs}
               onRecordAnswer={handleRecordAnswer}
               onToggleStar={handleToggleStar}
               onToggleFlag={handleToggleFlag}
-              onUpdateLastPractice={(label, questionIds, index) => {
-                const next = {
+              onUpdateLastPractice={(label, questionIds, index, questionId) => {
+                const now = Date.now();
+                const next: SyncProgressPayload = {
                   ...progressRef.current,
-                  lastPractice: { label, questionIds: questionIds.slice(0, 1500), index, updatedAt: Date.now() },
+                  updatedAt: now,
+                  lastPractice: {
+                    label,
+                    questionIds: questionIds.length > 1 ? questionIds.slice(0, 1500) : undefined,
+                    questionId,
+                    index,
+                    updatedAt: now,
+                  },
+                  practiceCursors: {
+                    ...(progressRef.current.practiceCursors ?? {}),
+                    [label]: { questionId, index, updatedAt: now },
+                  },
                 };
                 progressRef.current = next;
                 saveLocalProgress(next);
+                setProgress(next);
+                if (cfgRef.current.enabled && pendingChangesRef.current === 0) {
+                  pendingChangesRef.current = 1;
+                }
               }}
             />
           )}
@@ -693,8 +797,12 @@ export default function App() {
             key={t.id}
             className={`bottom-nav-item ${view === t.id ? 'active' : ''}`}
             onClick={() => {
-              setView(t.id);
-              window.scrollTo({ top: 0 });
+              if (t.id === 'practice') {
+                openLatestPractice();
+              } else {
+                setView(t.id);
+                window.scrollTo({ top: 0 });
+              }
             }}
           >
             {t.icon}
